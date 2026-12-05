@@ -74,7 +74,7 @@
 }
 
 @utility glass {
-  @apply bg-white/3 backdrop-blur-2xl backdrop-saturate-150;
+  @apply bg-white/5;
 
   box-shadow:
     inset 0 1px 0 0 rgb(255 255 255 / 10%),
@@ -120,7 +120,7 @@
    concentric. */
 @layer components {
   .glass-sheet {
-    @apply glass relative rounded-3xl p-5;
+    @apply glass relative isolate rounded-3xl p-5;
 
     background-image: linear-gradient(
       to bottom,
@@ -320,7 +320,7 @@
      the status bar fade and starts below it. */
   .rewind-player {
     @variant max-sm {
-      @apply fixed inset-0 z-30 rounded-none pt-[max(1.25rem,var(--page-top),env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] shadow-none before:hidden;
+      @apply fixed inset-0 z-30 rounded-none bg-neutral-950 pt-[max(1.25rem,var(--page-top),env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] shadow-none before:hidden;
     }
 
     /* The stories keep to a column as wide as the card's content, with the
@@ -364,7 +364,7 @@
     @apply flex flex-col gap-4 transition-colors;
 
     &:has(.tile-link:hover) {
-      @apply bg-white/5;
+      @apply bg-white/8;
 
       .tile-chevron {
         @apply translate-x-0.5;
@@ -483,7 +483,7 @@
 
   /* A search among the filters, shaped like them */
   .search-pill {
-    @apply glass-pill flex h-10 min-w-0 cursor-text items-center gap-2 pr-1 pl-3.5 text-sm transition-colors hover:bg-white/5;
+    @apply glass-pill flex h-10 min-w-0 cursor-text items-center gap-2 pr-1 pl-3.5 text-sm transition-colors hover:bg-white/8;
 
     > svg {
       @apply size-4 shrink-0 text-neutral-400;
@@ -569,7 +569,7 @@
   /* The filters under their button on wider screens. Wide enough for a row of
      the libraries. */
   .filter-panel {
-    @apply flex w-100 flex-col bg-neutral-900/80 outline-none;
+    @apply flex w-100 flex-col bg-neutral-900/80 backdrop-blur-md outline-none;
 
     &[data-entering] {
       animation: fade-in 0.15s ease-out;
@@ -594,7 +594,7 @@
 
   /* Slides up from the bottom of the screen, on phones. Used with glass-sheet. */
   .sheet {
-    @apply flex max-h-[85dvh] w-full flex-col rounded-b-none bg-neutral-900/80 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none;
+    @apply flex max-h-[85dvh] w-full flex-col rounded-b-none bg-neutral-900/80 pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-md outline-none;
 
     &[data-entering] {
       animation: sheet-up 0.25s ease-out;
@@ -643,7 +643,7 @@
 
   /* Used with glass-sheet, whose padding and radius it replaces */
   .menu {
-    @apply bg-neutral-900/70 p-1.5 outline-none;
+    @apply bg-neutral-900/70 p-1.5 backdrop-blur-md outline-none;
 
     border-radius: calc(var(--radius-xl) + --spacing(1.5));
   }
@@ -886,28 +886,21 @@
     }
   }
 
-  @keyframes move-bg {
-    from {
-      transform: translate3d(0, 0, 0);
+  .sky-background {
+    &::before,
+    &::after {
+      @apply absolute inset-0 z-10 content-[''];
     }
 
-    to {
-      transform: translate3d(1000px, 0, 0);
+    &::before {
+      @apply sm:opacity-50;
+
+      background: url('/clouds.png') repeat;
     }
-  }
 
-  .bg-twinkling {
-    @apply absolute inset-y-0 right-0 w-[10000px];
-
-    background: transparent url('/twinkling.png') repeat;
-    animation: move-bg 50s linear infinite;
-  }
-
-  .bg-clouds {
-    @apply absolute inset-y-0 right-0 w-[10000px];
-
-    background: transparent url('/clouds.png') repeat;
-    animation: move-bg 100s linear infinite;
+    &::after {
+      @apply bg-black/50;
+    }
   }
 
   @keyframes fade-in {
@@ -961,11 +954,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bg-twinkling,
-  .bg-clouds {
-    animation: none;
-  }
-
   /* A still finger, with its ripple as a ring around the tip */
   .intro-tap-ripple,
   .intro-tap-hand {

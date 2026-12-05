@@ -9,8 +9,7 @@ type Props = {
 }
 
 // The poster, blurred into a glow at the top of the tile, so each tile takes
-// the colours of what's in it. Inside a glass sheet, whose backdrop filter
-// keeps it behind the content.
+// the colours of what's in it. The glass sheet keeps it behind the content.
 export default function TileGlow({ srcs }: Props) {
   const [failedSrcs, setFailedSrcs] = useState<string[]>([])
   const src = srcs.find(

@@ -17,6 +17,8 @@ type Flake = {
 // One flake per this many square pixels, up to the most
 const AREA_PER_FLAKE = 9000
 const MAX_FLAKES = 150
+const MAX_CANVAS_PIXELS = 1280 * 720
+const FRAME_INTERVAL = 1000 / 30
 
 function createFlake(width: number, height: number): Flake {
   const radius = 1 + Math.random() * 2.5
@@ -49,18 +51,19 @@ export default function Snow() {
     let width = 0
     let height = 0
     let flakes: Flake[] = []
-    let frame = 0
-    let last = performance.now()
+    let timer: number | undefined
+    let last = 0
 
     const resize = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2)
+      // Soft flakes only need CSS-pixel resolution. Cap full-screen buffers too.
+      const ratio = Math.min(1, Math.sqrt(MAX_CANVAS_PIXELS / (width * height)))
       const count = Math.min(
         Math.round((width * height) / AREA_PER_FLAKE),
         MAX_FLAKES,
       )
 
-      canvas.width = width * ratio
-      canvas.height = height * ratio
+      canvas.width = Math.ceil(width * ratio)
+      canvas.height = Math.ceil(height * ratio)
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
       // Keeps the flakes already falling, so a resize doesn't restart them
       flakes = [
@@ -70,8 +73,8 @@ export default function Snow() {
         ),
       ]
     }
-    const draw = (now: number) => {
-      // A hidden tab stops the frames, so a long gap is treated as one frame
+    const draw = () => {
+      const now = performance.now()
       const seconds = Math.min((now - last) / 1000, 0.1)
 
       last = now
@@ -94,21 +97,31 @@ export default function Snow() {
         context.arc(x, flake.y, flake.radius, 0, Math.PI * 2)
         context.fill()
       }
-
-      frame = requestAnimationFrame(draw)
+    }
+    const syncTimer = () => {
+      if (document.hidden || !width || !height) {
+        window.clearInterval(timer)
+        timer = undefined
+      } else if (timer === undefined) {
+        last = performance.now()
+        draw()
+        timer = window.setInterval(draw, FRAME_INTERVAL)
+      }
     }
     const observer = new ResizeObserver(([entry]) => {
       width = entry.contentRect.width
       height = entry.contentRect.height
       resize()
+      syncTimer()
     })
 
     observer.observe(canvas)
-    frame = requestAnimationFrame(draw)
+    document.addEventListener('visibilitychange', syncTimer)
 
     return () => {
       observer.disconnect()
-      cancelAnimationFrame(frame)
+      document.removeEventListener('visibilitychange', syncTimer)
+      window.clearInterval(timer)
     }
   }, [prefersReducedMotion])
 

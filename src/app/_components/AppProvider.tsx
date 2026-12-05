@@ -117,18 +117,17 @@ export default function AppProvider({
                 },
               )}
             >
-              <div className='fixed inset-0 -z-10 overflow-hidden bg-black select-none after:absolute after:inset-0 after:bg-black/50 after:content-[""]'>
-                <div className='relative h-screen w-screen'>
-                  <Image
-                    src={stars}
-                    alt=''
-                    className='object-cover'
-                    fill
-                    preload
-                  />
-                </div>
-                <div className='bg-twinkling' />
-                <div className='bg-clouds sm:opacity-50' />
+              <div
+                aria-hidden='true'
+                className='sky-background pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-black select-none'
+              >
+                <Image
+                  src={stars}
+                  alt=''
+                  className='object-cover'
+                  fill
+                  preload
+                />
               </div>
 
               {/* The sidebar, or a page's header on smaller screens, shows these controls instead. A page can also show them itself. */}
