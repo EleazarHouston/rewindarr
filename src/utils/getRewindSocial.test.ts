@@ -207,3 +207,81 @@ describe('getRewindSocial', () => {
     })
   })
 })
+
+describe('extended social privacy', () => {
+  it('hides extended results when other users are hidden', async () => {
+    withSettings(['1'])
+
+    const social = await getRewindSocial('1', [], PERIOD, {
+      isOthersHidden: true,
+      users: [{ ...EMPTY_ROW, user_id: 2, friendly_name: 'Bob' }],
+      limit: 10,
+    })
+
+    expect(social.showBuddy).toBeNull()
+    expect(social.serverRankings).toBeNull()
+  })
+
+  it('keeps the viewer in each bounded leaderboard at their actual rank', async () => {
+    withSettings([])
+
+    const users = [
+      { ...EMPTY_ROW, user_id: 2, total_duration: 100, total_plays: 1 },
+      { ...EMPTY_ROW, user_id: 3, total_duration: 50, total_plays: 5 },
+      { ...EMPTY_ROW, user_id: 1, total_duration: 10, total_plays: 2 },
+    ]
+    const social = await getRewindSocial('1', [], PERIOD, {
+      isOthersHidden: false,
+      users,
+      limit: 2,
+    })
+
+    expect(
+      social.serverRankings?.users.duration.map((row) => [
+        row.user_id,
+        row.rank,
+      ]),
+    ).toEqual([
+      [2, 0],
+      [1, 2],
+    ])
+    expect(
+      social.serverRankings?.users.plays.map((row) => [row.user_id, row.rank]),
+    ).toEqual([
+      [3, 0],
+      [1, 1],
+    ])
+  })
+
+  it('anonymizes other leaderboard users and does not add an excluded viewer to it', async () => {
+    withSettings(['1'])
+    getSettings().general.isAnonymized = true
+
+    const social = await getRewindSocial('1', [], PERIOD, {
+      isOthersHidden: false,
+      users: [
+        {
+          ...EMPTY_ROW,
+          user_id: 2,
+          user: 'Bob',
+          friendly_name: 'Bob',
+          user_thumb: 'avatar',
+        },
+      ],
+      limit: 10,
+    })
+
+    expect(social.showBuddy).toBeNull()
+    expect(social.serverRankings?.users.duration).toMatchObject([
+      {
+        user_id: 0,
+        user: '',
+        friendly_name: '',
+        user_thumb: '',
+        is_anonymous: true,
+      },
+    ])
+    expect(social.serverRankings?.users.duration).toHaveLength(1)
+    expect(social.serverRankings?.moviesMs).toBe(4 * HOUR_MS)
+  })
+})

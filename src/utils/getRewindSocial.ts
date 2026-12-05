@@ -1,5 +1,5 @@
 import { RewindSocial, SocialItem } from '@/types/rewindSocial'
-import { Library, PlayPeriod } from '@/types/statsSource'
+import { ItemRow, Library, PlayPeriod } from '@/types/statsSource'
 import { uniqBy } from 'lodash'
 import { getTranslations } from 'next-intl/server'
 import { secondsToTime } from './formatting'
@@ -8,11 +8,15 @@ import getSettings from './getSettings'
 import { isSeerrActive } from './historyRequests'
 import {
   getOnlyYou,
+  getShowBuddy,
+  getSocialRankings,
+  sortSocialTitles,
   getRequestsReach,
   getServerYear,
   TitleStat,
 } from './rewindSocial'
 import { getStatsSource } from './statsSource'
+import { LOOKUP_CONCURRENCY, mapWithLimit } from './topPeople'
 
 // How the user's year compares with everyone else's. Everyone's plays are read
 // once for all of it.
@@ -20,6 +24,11 @@ export default async function getRewindSocial(
   userId: string,
   libraries: Library[],
   period: PlayPeriod,
+  options: {
+    isOthersHidden: boolean
+    users: ItemRow[] | null
+    limit: number
+  } = { isOthersHidden: true, users: null, limit: 10 },
 ): Promise<RewindSocial> {
   const settings = getSettings()
   const source = getStatsSource(settings)
@@ -66,8 +75,142 @@ export default async function getRewindSocial(
     toItem(server?.movie),
     toItem(server?.show),
   ])
+  const limit = Math.min(20, Math.max(1, Math.trunc(options.limit) || 10))
+  const rankings =
+    server && !options.isOthersHidden
+      ? getSocialRankings(plays, minPlayPercent)
+      : null
+  const buddy =
+    !options.isOthersHidden && !settings.general.isAnonymized
+      ? getShowBuddy(plays, userId, minPlayPercent)
+      : null
+
+  async function rankedItems(
+    titles: ReturnType<typeof getSocialRankings>['movies'],
+  ) {
+    const duration = sortSocialTitles(titles, 'duration').slice(0, limit)
+    const byPlays = sortSocialTitles(titles, 'plays').slice(0, limit)
+    const rows = new Map(
+      await mapWithLimit(
+        [...new Set([...duration, ...byPlays])],
+        LOOKUP_CONCURRENCY,
+        async (title) => {
+          const data = await source.getPlayItem(title.play)
+
+          return [
+            title,
+            {
+              ...data,
+              total_plays: title.plays,
+              total_duration: title.durationMs / 1000,
+              users_watched: title.users,
+            },
+          ] as const
+        },
+      ),
+    )
+
+    return {
+      duration: duration.map((title) => rows.get(title)!),
+      plays: byPlays.map((title) => rows.get(title)!),
+    }
+  }
+
+  // Match the existing leaderboard: keep the viewer visible outside the top
+  // unless they are excluded or this is anonymous access.
+  const includeViewer =
+    !!rankings && !!userId && !excludedUsers.includes(userId)
+  const viewer =
+    includeViewer && options.users
+      ? (options.users.find((row) => String(row.user_id) === String(userId)) ??
+        (await source.getInactiveUser(userId)))
+      : null
+  const durationByUser = new Map<string, number>()
+
+  for (const play of rankings ? serverPlays : []) {
+    const id = String(play.userId)
+
+    if (Number.isFinite(play.durationMs) && play.durationMs >= 0) {
+      durationByUser.set(id, (durationByUser.get(id) ?? 0) + play.durationMs)
+    }
+  }
+
+  const userDuration = (row: ItemRow) =>
+    durationByUser.get(String(row.user_id)) ?? row.total_duration * 1000
+  const rankUsers = (by: 'duration' | 'plays') => {
+    const sorted = (options.users ?? [])
+      .filter((row) => by === 'duration' || row.total_plays > 0)
+      .sort(
+        (a, b) =>
+          (by === 'duration'
+            ? userDuration(b) - userDuration(a) || b.total_plays - a.total_plays
+            : b.total_plays - a.total_plays ||
+              userDuration(b) - userDuration(a)) ||
+          String(a.user_id).localeCompare(String(b.user_id)),
+      )
+    const viewerRank = sorted.findIndex(
+      (row) => String(row.user_id) === String(userId),
+    )
+    const listed = sorted.slice(0, limit).map((row, rank) => ({ ...row, rank }))
+
+    if (
+      viewer &&
+      (by === 'duration' || viewer.total_plays > 0) &&
+      (viewerRank < 0 || viewerRank >= limit)
+    ) {
+      listed.splice(limit - 1, 1, {
+        ...viewer,
+        rank: viewerRank < 0 ? sorted.length : viewerRank,
+      })
+    }
+
+    return listed.map((row) =>
+      settings.general.isAnonymized && String(row.user_id) !== String(userId)
+        ? {
+            ...row,
+            user: '',
+            friendly_name: '',
+            user_thumb: '',
+            user_id: 0,
+            first_played_at: undefined,
+            is_anonymous: true,
+          }
+        : row,
+    )
+  }
+  const [movies, shows, artists, buddyItem] = await Promise.all([
+    rankings ? rankedItems(rankings.movies) : null,
+    rankings ? rankedItems(rankings.shows) : null,
+    rankings ? rankedItems(rankings.artists) : null,
+    buddy ? source.getPlayItem(buddy.play) : null,
+  ])
 
   return {
+    showBuddy:
+      buddy && buddyItem
+        ? {
+            show: buddyItem,
+            name: buddy.name,
+            ownMs: buddy.ownMs,
+            buddyMs: buddy.buddyMs,
+            combinedMs: buddy.combinedMs,
+          }
+        : null,
+    serverRankings:
+      rankings && movies && shows && artists
+        ? {
+            moviesMs: rankings.moviesMs,
+            showsMs: rankings.showsMs,
+            musicMs: rankings.musicMs,
+            movies,
+            shows,
+            artists,
+            users: {
+              duration: rankUsers('duration'),
+              plays: rankUsers('plays'),
+            },
+          }
+        : null,
     onlyYou:
       onlyYou && onlyYouItem
         ? { count: onlyYou.count, share: onlyYou.share, item: onlyYouItem }
