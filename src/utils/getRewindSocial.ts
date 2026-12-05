@@ -6,6 +6,7 @@ import { secondsToTime } from './formatting'
 import { fetchRewindRequests } from './getRewind'
 import getSettings from './getSettings'
 import { isSeerrActive } from './historyRequests'
+import { toItemRow } from './playStats'
 import {
   getOnlyYou,
   getShowBuddy,
@@ -16,7 +17,6 @@ import {
   TitleStat,
 } from './rewindSocial'
 import { getStatsSource } from './statsSource'
-import { LOOKUP_CONCURRENCY, mapWithLimit } from './topPeople'
 
 // How the user's year compares with everyone else's. Everyone's plays are read
 // once for all of it.
@@ -85,34 +85,17 @@ export default async function getRewindSocial(
       ? getShowBuddy(plays, userId, minPlayPercent)
       : null
 
-  async function rankedItems(
-    titles: ReturnType<typeof getSocialRankings>['movies'],
-  ) {
-    const duration = sortSocialTitles(titles, 'duration').slice(0, limit)
-    const byPlays = sortSocialTitles(titles, 'plays').slice(0, limit)
-    const rows = new Map(
-      await mapWithLimit(
-        [...new Set([...duration, ...byPlays])],
-        LOOKUP_CONCURRENCY,
-        async (title) => {
-          const data = await source.getPlayItem(title.play)
-
-          return [
-            title,
-            {
-              ...data,
-              total_plays: title.plays,
-              total_duration: title.durationMs / 1000,
-              users_watched: title.users,
-            },
-          ] as const
-        },
-      ),
-    )
+  function rankedItems(titles: ReturnType<typeof getSocialRankings>['movies']) {
+    const toRow = (title: (typeof titles)[number]) => ({
+      ...toItemRow([title.play], minPlayPercent),
+      total_plays: title.plays,
+      total_duration: title.durationMs / 1000,
+      users_watched: title.users,
+    })
 
     return {
-      duration: duration.map((title) => rows.get(title)!),
-      plays: byPlays.map((title) => rows.get(title)!),
+      duration: sortSocialTitles(titles, 'duration').slice(0, limit).map(toRow),
+      plays: sortSocialTitles(titles, 'plays').slice(0, limit).map(toRow),
     }
   }
 
@@ -178,12 +161,10 @@ export default async function getRewindSocial(
         : row,
     )
   }
-  const [movies, shows, artists, buddyItem] = await Promise.all([
-    rankings ? rankedItems(rankings.movies) : null,
-    rankings ? rankedItems(rankings.shows) : null,
-    rankings ? rankedItems(rankings.artists) : null,
-    buddy ? source.getPlayItem(buddy.play) : null,
-  ])
+  const movies = rankings ? rankedItems(rankings.movies) : null
+  const shows = rankings ? rankedItems(rankings.shows) : null
+  const artists = rankings ? rankedItems(rankings.artists) : null
+  const buddyItem = buddy ? toItemRow([buddy.play], minPlayPercent) : null
 
   return {
     showBuddy:

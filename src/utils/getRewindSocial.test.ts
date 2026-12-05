@@ -86,12 +86,12 @@ beforeEach(() => {
   vi.mocked(getStatsSource).mockReturnValue({
     getHistoryPlays,
     // Only the play itself, as the sources count it without a user
-    getPlayItem: async (play: Play) => ({
+    getPlayItem: vi.fn(async (play: Play) => ({
       ...EMPTY_ROW,
       title: play.title,
       total_plays: 1,
       total_duration: 1,
-    }),
+    })),
   } as unknown as ReturnType<typeof getStatsSource>)
   vi.mocked(getTranslations).mockResolvedValue(
     t as unknown as Awaited<ReturnType<typeof getTranslations>>,
@@ -209,6 +209,27 @@ describe('getRewindSocial', () => {
 })
 
 describe('extended social privacy', () => {
+  it('does not look up metadata for extra ranked titles', async () => {
+    withSettings(['1'])
+
+    const options = { users: [], limit: 10, isOthersHidden: true }
+
+    await getRewindSocial('1', [], PERIOD, options)
+
+    const getPlayItem = vi.mocked(getStatsSource()).getPlayItem
+    const legacyCalls = vi.mocked(getPlayItem).mock.calls.length
+
+    vi.mocked(getPlayItem).mockClear()
+
+    const social = await getRewindSocial('1', [], PERIOD, {
+      ...options,
+      isOthersHidden: false,
+    })
+
+    expect(social.serverRankings?.movies.duration.length).toBeGreaterThan(1)
+    expect(getPlayItem).toHaveBeenCalledTimes(legacyCalls)
+  })
+
   it('hides extended results when other users are hidden', async () => {
     withSettings(['1'])
 
