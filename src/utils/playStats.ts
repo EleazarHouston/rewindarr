@@ -18,7 +18,8 @@ import {
   TopPeople,
   TopUsersQuery,
 } from '@/types/statsSource'
-import { countBy, groupBy, mapValues, orderBy, sumBy, uniqBy } from 'lodash'
+import { countBy, groupBy, mapValues, sumBy, uniqBy } from 'lodash'
+import { cache } from 'react'
 import { addArtistPictures } from './artistPictures'
 import getMediaAdditionalData, {
   GetSourceData,
@@ -278,11 +279,52 @@ export function getItemTotals(
 // Without one, the rating key matters more than the poster, as it's what the
 // Plex link needs, and the poster can come from any play.
 export function toItemRow(plays: Play[], minPercent: number): ItemRow {
-  const newestFirst = orderBy(plays, 'startedAt', 'desc')
-  const play =
-    newestFirst.find((play) => getRatingKey(play) && play.thumb) ??
-    newestFirst.find(getRatingKey) ??
-    newestFirst[0]
+  let play = plays[0]
+  let priority = -1
+  let newestPoster: Play | undefined
+  let newestMediaId: Play | undefined
+  let totalDuration = 0
+  let totalPlays = 0
+
+  const viewers = new Set<string>()
+
+  for (const candidate of plays) {
+    const candidatePriority = getRatingKey(candidate)
+      ? candidate.thumb
+        ? 2
+        : 1
+      : 0
+
+    if (
+      candidatePriority > priority ||
+      (candidatePriority === priority && candidate.startedAt > play.startedAt)
+    ) {
+      play = candidate
+      priority = candidatePriority
+    }
+
+    if (
+      candidate.thumb &&
+      (!newestPoster || candidate.startedAt > newestPoster.startedAt)
+    ) {
+      newestPoster = candidate
+    }
+
+    if (
+      getMediaId(candidate) &&
+      (!newestMediaId || candidate.startedAt > newestMediaId.startedAt)
+    ) {
+      newestMediaId = candidate
+    }
+
+    totalDuration += candidate.durationMs
+
+    if (isCountedPlay(candidate, minPercent)) {
+      totalPlays++
+      viewers.add(candidate.identityId)
+    }
+  }
+
   const isMovie = play.mediaType === 'movie'
   const titleByType: Record<PlayMediaType, string | null> = {
     movie: play.title,
@@ -290,20 +332,20 @@ export function toItemRow(plays: Play[], minPercent: number): ItemRow {
     track: play.artistName,
   }
   const ratingKey = toSourceId(getRatingKey(play))
-  const countedPlays = plays.filter((play) => isCountedPlay(play, minPercent))
 
   return {
     ...EMPTY_ROW,
     title: titleByType[play.mediaType] || play.title,
     year: isMovie ? play.year : null,
-    ...getItemTotals(plays, minPercent),
-    users_watched: uniqBy(countedPlays, 'identityId').length,
+    total_plays: totalPlays,
+    total_duration: Math.round(totalDuration / 1000),
+    users_watched: viewers.size,
     rating_key: ratingKey,
     grandparent_rating_key: ratingKey,
-    thumb: play.thumb || newestFirst.find((play) => play.thumb)?.thumb || '',
+    thumb: play.thumb || newestPoster?.thumb || '',
     tmdb_id: isMovie ? play.tmdbId : null,
     imdb_id: isMovie ? play.imdbId : null,
-    media_id: newestFirst.map(getMediaId).find(Boolean) ?? null,
+    media_id: newestMediaId ? getMediaId(newestMediaId) : null,
   }
 }
 
@@ -358,17 +400,21 @@ function rankItems(
 
 // The stats every source builds from its plays, so they count the same way
 export function createPlayStats(provider: PlaysProvider): PlayStats {
+  // Dashboard totals and Rewind stories can ask for the same history in one render.
+  const readPlays = cache((since: string | Date, scope?: Library | Library[]) =>
+    provider.getPlays(since, scope && !Array.isArray(scope) ? [scope] : scope),
+  )
+  const readUsers = cache(() => provider.getUsers())
+
   // Excluded users are left out, unless the query is for one of them
-  async function getPlays({
-    since,
-    until,
-    userId,
-    libraries,
-  }: PlaysQuery): Promise<Play[]> {
+  async function getPlays(
+    { since, until, userId, libraries }: PlaysQuery,
+    knownUsers?: Promise<StatsUser[]>,
+  ): Promise<Play[]> {
     const excludedUsers = getSettings().general.excludedUsers
     const [plays, users] = await Promise.all([
-      provider.getPlays(since, libraries),
-      userId || excludedUsers.length ? provider.getUsers() : [],
+      readPlays(since, libraries?.length === 1 ? libraries[0] : libraries),
+      userId || excludedUsers.length ? (knownUsers ?? readUsers()) : [],
     ])
     const identityId = users.find((user) => user.userId === userId)?.identityId
 
@@ -536,7 +582,7 @@ export function createPlayStats(provider: PlaysProvider): PlayStats {
     const [userPlays, serverPlays, users] = await Promise.all([
       getPlays({ ...period, userId, libraries }),
       withMatch ? getPlays({ ...period, libraries }) : [],
-      withMatch ? provider.getUsers() : [],
+      withMatch ? readUsers() : [],
     ])
     const identityId = userPlays[0]?.identityId
 
@@ -615,7 +661,7 @@ export function createPlayStats(provider: PlaysProvider): PlayStats {
   }: TopUsersQuery): Promise<ItemRow[]> {
     const [plays, users] = await Promise.all([
       getPlays({ since, until, libraries }),
-      provider.getUsers(),
+      readUsers(),
     ])
     const usersByIdentity = new Map(
       users.map((user) => [user.identityId, user]),
@@ -684,15 +730,18 @@ export function createPlayStats(provider: PlaysProvider): PlayStats {
   }
 
   async function getHistoryPlays(query: DurationQuery): Promise<HistoryPlay[]> {
+    const usersPromise = readUsers()
     const [plays, users] = await Promise.all([
-      getPlays(query),
-      provider.getUsers(),
+      getPlays(query, usersPromise),
+      usersPromise,
     ])
     const usersByIdentity = new Map(
       users.map((user) => [user.identityId, user]),
     )
 
-    return orderBy(plays, 'startedAt', 'desc').map((play) => {
+    plays.sort((a, b) => b.startedAt - a.startedAt)
+
+    return plays.map((play) => {
       const user = usersByIdentity.get(play.identityId)
 
       return {

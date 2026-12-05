@@ -12,6 +12,7 @@ import {
   isPlayOfItem,
   MIN_PLAY_MS,
   StatsUser,
+  toItemRow,
   toSourceId,
 } from './playStats'
 
@@ -877,6 +878,50 @@ describe('getPlaysByTime', () => {
   })
 })
 
+describe('toItemRow', () => {
+  it('takes the newest playable artwork, the newest ID and counts qualifying users', () => {
+    const history = [
+      play('old', '2026-03-01', {
+        ratingKey: '1',
+        thumb: '/old',
+        mediaId: 'older',
+      }),
+      play('new', '2026-03-03', {
+        ratingKey: '3',
+        mediaId: 'newer',
+        durationMs: 5000,
+        identityId: 'bob',
+      }),
+      play('art', '2026-03-02', { ratingKey: '2', thumb: '/art' }),
+      play('tied', '2026-03-02', { ratingKey: '4', thumb: '/tied' }),
+    ]
+
+    expect(toItemRow(history, 75)).toMatchObject({
+      title: 'art',
+      rating_key: 2,
+      thumb: '/art',
+      media_id: 'newer',
+      total_plays: 3,
+      total_duration: 185,
+      users_watched: 1,
+    })
+  })
+
+  it('keeps a rating key ahead of newer artwork and fills in its missing poster', () => {
+    const history = [
+      play('no key', '2026-03-03', { thumb: '/newer' }),
+      play('with key', '2026-03-02', { ratingKey: '2' }),
+      play('older', '2026-03-01', { thumb: '/older' }),
+    ]
+
+    expect(toItemRow(history, 75)).toMatchObject({
+      title: 'with key',
+      rating_key: 2,
+      thumb: '/newer',
+    })
+  })
+})
+
 describe('getHistoryPlays', () => {
   function getHistoryPlays(excludedUsers: string[] = []) {
     vi.mocked(getSettings).mockReturnValue({
@@ -899,6 +944,28 @@ describe('getHistoryPlays', () => {
       ['episode', '', ''],
       ['after', '2', 'bob'],
       ['start', '1', 'alice'],
+    ])
+  })
+
+  it('uses one set of users to apply exclusions and label the remaining plays', async () => {
+    vi.mocked(getSettings).mockReturnValue({
+      general: { excludedUsers: ['2'] },
+    } as unknown as ReturnType<typeof getSettings>)
+
+    const getUsers = vi
+      .fn()
+      .mockResolvedValue([user('1', 'alice'), user('2', 'bob')])
+    const stats = createPlayStats({
+      getPlays: async () => plays,
+      getUsers,
+      getMediaData: async () => ({ thumb: '', isDeleted: false }),
+    })
+    const history = await stats.getHistoryPlays({ since: '2026-03-08' })
+
+    expect(getUsers).toHaveBeenCalledTimes(1)
+    expect(history.map(({ id, userId }) => [id, userId])).toEqual([
+      ['episode', ''],
+      ['start', '1'],
     ])
   })
 

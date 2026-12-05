@@ -324,6 +324,17 @@ describe('getHistoryPage', () => {
     })
   })
 
+  it('keeps plays before requests with the same timestamp and preserves their order', async () => {
+    vi.mocked(getHistoryRequests).mockResolvedValue([
+      { ...requests[1], createdAt: NOW },
+      { ...requests[0], createdAt: NOW },
+    ])
+
+    const result = await getHistoryPage({ since: SINCE }, 1, 4, NOW)
+
+    expect(ids(result)).toEqual(['0', 'request 2', 'request 1', '1'])
+  })
+
   it("looks up the titles of the page's requests only", async () => {
     const result = await getHistoryPage({ since: SINCE }, 1, 2, NOW)
 
@@ -437,6 +448,9 @@ describe('getHistoryPage', () => {
       25,
       NOW,
     )
+
+    vi.mocked(addRequestDetails).mockClear()
+
     const found = await getHistoryPage(
       { since: SINCE, search: 'title 20' },
       1,
@@ -446,6 +460,7 @@ describe('getHistoryPage', () => {
 
     expect(plays.totals).toMatchObject({ plays: 10, requests: 0 })
     expect(ids(found)).toEqual(['request 2'])
+    expect(addRequestDetails).toHaveBeenCalledExactlyOnceWith(requests)
   })
 
   it('asks the source for one user, and picks several from everyone', async () => {

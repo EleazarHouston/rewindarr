@@ -6,7 +6,7 @@ import {
 } from '@/types/history'
 import { HistoryStatus } from '@/types/playHistory'
 import { HistoryPlay, ItemRow, Library } from '@/types/statsSource'
-import { clamp, orderBy, range, sumBy } from 'lodash'
+import { clamp, range } from 'lodash'
 import { isSameBinge } from './binges'
 import { HISTORY_PAGE_SIZES, SEERR_MEDIA_TYPES } from './constants'
 import getMediaAdditionalData from './getMediaAdditionalData'
@@ -69,9 +69,11 @@ export async function getRecentPlays(
       return { plays, hasMore: false, progress }
     }
 
-    plays = (await source.getHistoryPlays({ since, libraries, userId })).filter(
-      (play) => !userId || play.userId === userId,
-    )
+    plays = await source.getHistoryPlays({ since, libraries, userId })
+
+    if (userId) {
+      plays = plays.filter((play) => play.userId === userId)
+    }
 
     if (plays.length > count) {
       break
@@ -134,7 +136,9 @@ async function getMatchingPlays(
   async function getPlays(since: string) {
     const plays = await source.getHistoryPlays({ since, libraries, userId })
 
-    return plays.filter((play) => isPickedUser(play.userId, userIds))
+    return userIds?.length
+      ? plays.filter((play) => isPickedUser(play.userId, userIds))
+      : plays
   }
 
   if (!progress) {
@@ -271,7 +275,7 @@ async function addItems(entries: HistoryEntry[]): Promise<HistoryEntry[]> {
 // another on the same day, as one entry. A request or another play between
 // them ends the binge. The day is in the timezone, or the server's without one.
 export function groupBinges(
-  entries: HistoryEntry[],
+  entries: Iterable<HistoryEntry>,
   timeZone?: string,
 ): HistoryEntry[] {
   const grouped: HistoryEntry[] = []
@@ -310,21 +314,56 @@ function matchesSearch(texts: (string | null)[], search: string): boolean {
   return texts.some((text) => text?.toLowerCase().includes(search))
 }
 
+// Both feeds are newest first. Plays come before requests with the same time.
+function* mergeHistoryEntries(
+  plays: HistoryPlay[],
+  requests: HistoryRequest[],
+): Generator<HistoryEntry> {
+  let index = 0
+
+  for (const play of plays) {
+    while (
+      index < requests.length &&
+      requests[index].createdAt > play.startedAt
+    ) {
+      const request = requests[index++]
+
+      yield { kind: 'request', time: request.createdAt, request }
+    }
+
+    yield { kind: 'play', time: play.startedAt, play }
+  }
+
+  for (; index < requests.length; index++) {
+    const request = requests[index]
+
+    yield { kind: 'request', time: request.createdAt, request }
+  }
+}
+
 function getTotals(
   plays: HistoryPlay[],
   requests: HistoryRequest[],
 ): HistoryTotals {
+  let duration = 0
+
+  const users = new Set<string>()
+
+  for (const play of plays) {
+    duration += play.durationMs
+    users.add(play.userId || play.identityId)
+  }
+
+  for (const request of requests) {
+    // A Seerr user who isn't on the media server goes by their name
+    users.add(request.userId || `seerr:${request.userName}`)
+  }
+
   return {
-    watchTime: Math.round(sumBy(plays, 'durationMs') / 1000),
+    watchTime: Math.round(duration / 1000),
     plays: plays.length,
     requests: requests.length,
-    // A Seerr user who isn't on the media server goes by their name
-    users: new Set([
-      ...plays.map((play) => play.userId || play.identityId),
-      ...requests.map(
-        (request) => request.userId || `seerr:${request.userName}`,
-      ),
-    ]).size,
+    users: users.size,
   }
 }
 
@@ -358,22 +397,7 @@ export async function getHistoryPage(
 
   // A binge counts once in the pages, and each of its plays in the totals
   const entries = groupBinges(
-    orderBy(
-      [
-        ...plays.map((play): HistoryEntry => ({
-          kind: 'play',
-          time: play.startedAt,
-          play,
-        })),
-        ...requests.map((request): HistoryEntry => ({
-          kind: 'request',
-          time: request.createdAt,
-          request,
-        })),
-      ],
-      'time',
-      'desc',
-    ),
+    mergeHistoryEntries(plays, requests),
     filter.timeZone,
   )
   const pageCount = Math.max(Math.ceil(entries.length / pageSize), 1)
@@ -382,11 +406,13 @@ export async function getHistoryPage(
     (current - 1) * pageSize,
     current * pageSize,
   )
-  const detailed = await addRequestDetails(
-    pageEntries.flatMap((entry) =>
-      entry.kind === 'request' ? [entry.request] : [],
-    ),
-  )
+  const detailed = search
+    ? []
+    : await addRequestDetails(
+        pageEntries.flatMap((entry) =>
+          entry.kind === 'request' ? [entry.request] : [],
+        ),
+      )
   const detailsById = new Map(detailed.map((request) => [request.id, request]))
 
   return {

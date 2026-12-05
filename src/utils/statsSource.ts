@@ -9,6 +9,7 @@ import {
   SourceUser,
   StatsSource,
 } from '@/types/statsSource'
+import { cache } from 'react'
 import getSettings from './getSettings'
 import { getLibrarySlug } from './helpers'
 import {
@@ -130,18 +131,20 @@ export async function getLibraries(
 
 // Null when the source can't be reached and nothing was saved to stand in for
 // it, which an empty list can't show
-export async function getReachableLibraries(
-  excludeInactive = true,
-  query?: LibrariesQuery,
-): Promise<Library[] | null> {
-  const [libraries, isReachable, hasSaved] = await Promise.all([
-    getLibraries(excludeInactive, query),
-    isStatsSourceReachable(),
-    hasSnapshot(getStatsSource().getSnapshotKey()),
-  ])
+export const getReachableLibraries = cache(
+  async (
+    excludeInactive = true,
+    query?: LibrariesQuery,
+  ): Promise<Library[] | null> => {
+    const [libraries, isReachable, hasSaved] = await Promise.all([
+      getLibraries(excludeInactive, query),
+      isStatsSourceReachable(),
+      hasSnapshot(getStatsSource().getSnapshotKey()),
+    ])
 
-  return isReachable || hasSaved ? libraries : null
-}
+    return isReachable || hasSaved ? libraries : null
+  },
+)
 
 // While the source can't be reached, the stats come from what was saved
 export type SourceOutage = {
