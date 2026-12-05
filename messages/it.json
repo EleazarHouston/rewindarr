@@ -649,7 +649,7 @@
     },
     "Audio": {
       "duration": "Hai ascoltato <duration>{durationValue}</duration> di <audio>musica</audio>",
-      "count": "Hai ascoltato <count>{countValue, number}</count> <tracks>{countValue, plural, one {brano} other {brani}}</tracks> in tutto!",
+      "count": "Hai registrato <count>{countValue, number}</count> <tracks>{countValue, plural, one {riproduzione di brano} other {riproduzioni di brani}}</tracks>!",
       "favorite": "Il tuo preferito è stato",
       "only": "L'unico artista che hai ascoltato è stato",
       "mostTime": "L'artista che hai ascoltato più a lungo è stato",
@@ -691,7 +691,7 @@
     },
     "Shows": {
       "duration": "Hai dedicato <duration>{durationValue}</duration> alle <library>serie</library> su {serverName}",
-      "count": "Hai guardato <count>{countValue, number}</count> <episodes>{countValue, plural, one {episodio} other {episodi}}</episodes> in tutto!",
+      "count": "Hai registrato <count>{countValue, number}</count> <episodes>{countValue, plural, one {riproduzione di episodio} other {riproduzioni di episodi}}</episodes>!",
       "favorite": "La tua preferita è stata",
       "only": "L'unica serie che hai guardato è stata",
       "mostTime": "La serie che hai guardato più a lungo è stata",
@@ -716,7 +716,7 @@
     },
     "Movies": {
       "duration": "Hai passato <duration>{durationValue}</duration> a guardare <movies>film</movies>",
-      "count": "Hai guardato <count>{countValue, number}</count> <movies>{countValue, plural, one {film} other {film}}</movies> in tutto!",
+      "count": "Hai registrato <count>{countValue, number}</count> <movies>{countValue, plural, one {riproduzione di film} other {riproduzioni di film}}</movies>!",
       "favorite": "Il tuo preferito è stato",
       "only": "L'unico film che hai guardato è stato",
       "mostTime": "Il film che hai guardato più a lungo è stato",

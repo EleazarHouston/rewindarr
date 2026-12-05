@@ -649,7 +649,7 @@
     },
     "Audio": {
       "duration": "Sa kuulasid <duration>{durationValue}</duration> <audio>muusikat</audio>",
-      "count": "Kokku kuulasid sa <count>{countValue, number}</count> <tracks>{countValue, plural, one {loo} other {lugu}}!</tracks>",
+      "count": "Kokku registreeriti <count>{countValue, number}</count> <tracks>{countValue, plural, one {loo esitus} other {loo esitust}}</tracks>!",
       "favorite": "Sinu lemmik oli",
       "only": "Ainus artist, keda kuulasid, oli",
       "mostTime": "Artist, keda kuulasid kõige kauem, oli",
@@ -691,7 +691,7 @@
     },
     "Shows": {
       "duration": "<library>Seriaalid</library> võtsid <duration>{durationValue}</duration> sinu ajast {serverName}'is",
-      "count": "Sa vaatasid kokku <count>{countValue, number}</count> <episodes>{countValue, plural, one {episoodi} other {episoodi}}</episodes>!",
+      "count": "Kokku registreeriti <count>{countValue, number}</count> <episodes>{countValue, plural, one {episoodi esitus} other {episoodi esitust}}</episodes>!",
       "favorite": "Sinu lemmik oli",
       "only": "Ainus sari, mida vaatasid, oli",
       "mostTime": "Sari, mida vaatasid kõige kauem, oli",
@@ -716,7 +716,7 @@
     },
     "Movies": {
       "duration": "<duration>{durationValue}</duration> kulus sul <movies>filmidele</movies>",
-      "count": "Kokku vaatasid sa <count>{countValue, number}</count> <movies>{countValue, plural, one {filmi} other {filmi}}</movies>!",
+      "count": "Kokku registreeriti <count>{countValue, number}</count> <movies>{countValue, plural, one {filmi esitus} other {filmi esitust}}</movies>!",
       "favorite": "Sinu lemmik oli",
       "only": "Ainus film, mida vaatasid, oli",
       "mostTime": "Film, mida vaatasid kõige kauem, oli",

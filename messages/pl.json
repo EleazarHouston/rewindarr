@@ -649,7 +649,7 @@
     },
     "Audio": {
       "duration": "Twój czas słuchania <audio>muzyki</audio> to <duration>{durationValue}</duration>",
-      "count": "W sumie na twoim koncie: <count>{countValue, number}</count> <tracks>{countValue, plural, one {utwór} few {utwory} many {utworów} other {utworu}}</tracks>!",
+      "count": "Zapisano <count>{countValue, number}</count> <tracks>{countValue, plural, one {odtworzenie utworu} few {odtworzenia utworu} many {odtworzeń utworów} other {odtworzeń utworów}}</tracks>!",
       "favorite": "Twój ulubiony wykonawca to",
       "only": "Twój jedyny wykonawca w tym okresie to",
       "mostTime": "Wykonawca z najdłuższym czasem słuchania to",
@@ -691,7 +691,7 @@
     },
     "Shows": {
       "duration": "Na serwerze {serverName} czas spędzony na oglądaniu <library>seriali</library> to <duration>{durationValue}</duration>",
-      "count": "W sumie na twoim koncie: <count>{countValue, number}</count> <episodes>{countValue, plural, one {odcinek} few {odcinki} many {odcinków} other {odcinka}}</episodes>!",
+      "count": "Zapisano <count>{countValue, number}</count> <episodes>{countValue, plural, one {odtworzenie odcinka} few {odtworzenia odcinka} many {odtworzeń odcinków} other {odtworzeń odcinków}}</episodes>!",
       "favorite": "Twój ulubiony serial to",
       "only": "Jedyny serial w twojej historii to",
       "mostTime": "Najdłużej na twoim ekranie gościł serial",
@@ -716,7 +716,7 @@
     },
     "Movies": {
       "duration": "Twój czas oglądania <movies>filmów</movies> to <duration>{durationValue}</duration>",
-      "count": "W sumie na twoim koncie: <count>{countValue, number}</count> <movies>{countValue, plural, one {film} few {filmy} many {filmów} other {filmu}}</movies>!",
+      "count": "Zapisano <count>{countValue, number}</count> <movies>{countValue, plural, one {odtworzenie filmu} few {odtworzenia filmu} many {odtworzeń filmów} other {odtworzeń filmów}}</movies>!",
       "favorite": "Twój ulubiony film to",
       "only": "Jedyny film w twojej historii to",
       "mostTime": "Najdłużej na twoim ekranie gościł film",

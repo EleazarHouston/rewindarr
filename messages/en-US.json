@@ -649,7 +649,7 @@
     },
     "Audio": {
       "duration": "You spent <duration>{durationValue}</duration> listening to <audio>music</audio>",
-      "count": "You listened to <count>{countValue, number}</count> <tracks>{countValue, plural, one {track} other {tracks}}</tracks> in total!",
+      "count": "You logged <count>{countValue, number}</count> <tracks>{countValue, plural, one {track play} other {track plays}}</tracks>!",
       "favorite": "Your favorite was",
       "only": "The only artist you listened to was",
       "mostTime": "The artist you spent the most time listening to was",
@@ -691,7 +691,7 @@
     },
     "Shows": {
       "duration": "<library>Shows</library> took up <duration>{durationValue}</duration> of your time on {serverName}",
-      "count": "You watched <count>{countValue, number}</count> <episodes>{countValue, plural, one {episode} other {episodes}}</episodes> in total!",
+      "count": "You logged <count>{countValue, number}</count> <episodes>{countValue, plural, one {episode play} other {episode plays}}</episodes>!",
       "favorite": "Your favorite was",
       "only": "The only show you watched was",
       "mostTime": "The show you spent the most time watching was",
@@ -716,7 +716,7 @@
     },
     "Movies": {
       "duration": "<duration>{durationValue}</duration> of your time was spent watching <movies>movies</movies>",
-      "count": "You watched <count>{countValue, number}</count> <movies>{countValue, plural, one {movie} other {movies}}</movies> in total!",
+      "count": "You logged <count>{countValue, number}</count> <movies>{countValue, plural, one {movie play} other {movie plays}}</movies>!",
       "favorite": "Your favorite was",
       "only": "The only movie you watched was",
       "mostTime": "The movie you spent the most time watching was",

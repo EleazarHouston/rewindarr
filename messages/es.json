@@ -649,7 +649,7 @@
     },
     "Audio": {
       "duration": "Pasaste <duration>{durationValue}</duration> escuchando <audio>música</audio>",
-      "count": "¡Escuchaste <count>{countValue, number}</count> <tracks>{countValue, plural, one {canción} other {canciones}}</tracks> en total!",
+      "count": "Registraste <count>{countValue, number}</count> <tracks>{countValue, plural, one {reproducción de canción} other {reproducciones de canciones}}</tracks>!",
       "favorite": "Lo que más escuchaste fue",
       "only": "El único artista que escuchaste fue",
       "mostTime": "El artista que más tiempo escuchaste fue",
@@ -691,7 +691,7 @@
     },
     "Shows": {
       "duration": "Las <library>series</library> ocuparon <duration>{durationValue}</duration> de tu tiempo en {serverName}",
-      "count": "¡Viste <count>{countValue, number}</count> <episodes>{countValue, plural, one {episodio} other {episodios}}</episodes> en total!",
+      "count": "Registraste <count>{countValue, number}</count> <episodes>{countValue, plural, one {reproducción de episodio} other {reproducciones de episodios}}</episodes>!",
       "favorite": "Lo que más viste fue",
       "only": "La única serie que viste fue",
       "mostTime": "La serie que más tiempo viste fue",
@@ -716,7 +716,7 @@
     },
     "Movies": {
       "duration": "Pasaste <duration>{durationValue}</duration> de tu tiempo viendo <movies>películas</movies>",
-      "count": "¡Viste <count>{countValue, number}</count> <movies>{countValue, plural, one {película} other {películas}}</movies> en total!",
+      "count": "Registraste <count>{countValue, number}</count> <movies>{countValue, plural, one {reproducción de película} other {reproducciones de películas}}</movies>!",
       "favorite": "Lo que más viste fue",
       "only": "La única película que viste fue",
       "mostTime": "La película que más tiempo viste fue",
