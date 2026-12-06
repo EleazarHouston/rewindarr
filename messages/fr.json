@@ -687,7 +687,8 @@
       "libraries": "Les bibliothèques contiennent actuellement :",
       "movies": "{count, plural, one {film} other {films}}",
       "episodes": "{count, plural, one {épisode} other {épisodes}}",
-      "tracks": "{count, plural, one {morceau} other {morceaux}}"
+      "tracks": "{count, plural, one {morceau} other {morceaux}}",
+      "trackCountUnavailable": "Nombre de pistes indisponible"
     },
     "Shows": {
       "duration": "Les <library>séries</library> ont occupé <duration>{durationValue}</duration> de votre temps sur {serverName}",

@@ -13,6 +13,8 @@ export default function StoryLibraries({ userRewind, settings }: RewindStory) {
   const t = useTranslations('Rewind.Libraries')
   // Only these section types have a matching line; others (e.g. photo) are skipped
   const libraryItems = userRewind.libraries.flatMap((library) => {
+    const childCount =
+      library.child_count === null ? null : Number(library.child_count)
     const libMap: Partial<Record<string, ComponentProps<typeof StatListItem>>> =
       {
         movie: {
@@ -23,15 +25,18 @@ export default function StoryLibraries({ userRewind, settings }: RewindStory) {
         },
         show: {
           library: library.section_name,
-          name: t('episodes', { count: parseInt(library.child_count) }),
+          name: t('episodes', { count: childCount ?? 0 }),
           icon: <MEDIA_ICONS.show />,
-          count: parseInt(library.child_count),
+          count: childCount,
         },
         artist: {
           library: library.section_name,
-          name: t('tracks', { count: parseInt(library.child_count) }),
+          name:
+            childCount === null
+              ? t('trackCountUnavailable')
+              : t('tracks', { count: childCount }),
           icon: <MEDIA_ICONS.artist />,
-          count: parseInt(library.child_count),
+          count: childCount,
         },
       }
     const props = libMap[library.section_type]

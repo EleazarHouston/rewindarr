@@ -116,9 +116,10 @@ export async function getTotalCount(
     })
   }
 
-  return Number(
-    library.section_type === 'movie' ? library.count : library.child_count,
-  )
+  const count =
+    library.section_type === 'movie' ? library.count : library.child_count
+
+  return count === null ? undefined : Number(count)
 }
 
 // A library's size says nothing about one user, so it's left out for them

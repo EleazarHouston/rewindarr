@@ -3,7 +3,7 @@ import { ReactNode } from 'react'
 import RewindCat from './RewindCat'
 
 type Props = {
-  count: number
+  count: number | null
   name: string
   icon: ReactNode
   separator?: string
@@ -20,8 +20,12 @@ export default function StatListItem({ count, name, icon, library }: Props) {
           {library}
         </div>
       )}
-      <span className='font-semibold'>{count.toLocaleString(locale)}</span>
-      <span className='mx-2 text-neutral-400'>•</span>
+      {count !== null && (
+        <>
+          <span className='font-semibold'>{count.toLocaleString(locale)}</span>
+          <span className='mx-2 text-neutral-400'>•</span>
+        </>
+      )}
       <RewindCat icon={icon}>{name}</RewindCat>
     </li>
   )

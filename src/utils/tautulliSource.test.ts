@@ -41,7 +41,7 @@ function library(id: string, type: Library['section_type']) {
     section_type: type,
     count: '1',
     parent_count: '0',
-    child_count: '0',
+    child_count: type === 'artist' ? '4' : '0',
     is_active: 1,
   }
 }
@@ -446,6 +446,90 @@ describe('getLibraries', () => {
 
     await expect(tautulliSource.isReachable()).resolves.toBe(false)
     expect(countRequests()).toBe(1)
+  })
+})
+
+describe('music library track counts', () => {
+  const music = {
+    ...library('3', 'artist'),
+    parent_count: '10',
+    child_count: '0',
+  }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('recovers a zero from Plex without requesting track metadata', async () => {
+    const { connection } = vi.mocked(getSettings)()
+
+    connection.plexUrl = 'http://plex:32400'
+    connection.plexToken = 'test-token'
+    fetchMock.mockResolvedValueOnce(tautulliData([music]))
+
+    const fetchPlex = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ MediaContainer: { size: 0, totalSize: 345678 } }),
+      )
+
+    vi.stubGlobal('fetch', fetchPlex)
+
+    await expect(tautulliSource.getLibraries({ isAll: true })).resolves.toEqual(
+      [{ ...music, child_count: '345678' }],
+    )
+    expect(fetchPlex).toHaveBeenCalledExactlyOnceWith(
+      'http://plex:32400/library/sections/3/all?type=10',
+      expect.objectContaining({
+        headers: {
+          Accept: 'application/json',
+          'X-Plex-Container-Start': '0',
+          'X-Plex-Container-Size': '0',
+          'X-Plex-Token': 'test-token',
+        },
+        redirect: 'manual',
+      }),
+    )
+  })
+
+  it('uses the count saved by Tautulli when Plex has no configured token', async () => {
+    fetchMock.mockResolvedValueOnce(tautulliData([music]))
+    fetchMock.mockResolvedValueOnce(tautulliData({ child_count: 245678 }))
+
+    await expect(tautulliSource.getLibraries({ isAll: true })).resolves.toEqual(
+      [{ ...music, child_count: '245678' }],
+    )
+    expect(fetchMock).toHaveBeenLastCalledWith('get_library', {
+      section_id: '3',
+    })
+  })
+
+  it('distinguishes a missing count from a genuinely empty library', async () => {
+    const empty = { ...music, section_id: '4', count: '0', parent_count: '0' }
+
+    fetchMock.mockResolvedValueOnce(tautulliData([music, empty]))
+    fetchMock.mockResolvedValueOnce(tautulliData({ child_count: 0 }))
+
+    await expect(tautulliSource.getLibraries({ isAll: true })).resolves.toEqual(
+      [{ ...music, child_count: null }, empty],
+    )
+  })
+
+  it('keeps genuine counts from Tautulli without another lookup', async () => {
+    const counted = { ...music, child_count: '219876' }
+
+    fetchMock.mockResolvedValueOnce(tautulliData([counted]))
+    await expect(tautulliSource.getLibraries({ isAll: true })).resolves.toEqual(
+      [counted],
+    )
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('get_libraries')
+  })
+
+  it('treats an unverified zero in an older saved snapshot as unavailable', async () => {
+    fetchMock.mockResolvedValueOnce(null)
+    vi.mocked(getSnapshot).mockResolvedValueOnce([music] as never)
+
+    await expect(tautulliSource.getLibraries({ isAll: true })).resolves.toEqual(
+      [{ ...music, child_count: null }],
+    )
   })
 })
 

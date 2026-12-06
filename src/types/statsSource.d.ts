@@ -16,7 +16,8 @@ export type Library = {
   section_id: string
   count: string
   parent_count: string
-  child_count: string
+  // Null if the source couldn't establish the count.
+  child_count: string | null
   section_type: LibraryType
   is_active: number
 }

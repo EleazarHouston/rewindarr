@@ -236,7 +236,12 @@ describe('isStatsSourceReachable', () => {
 describe('getReachableLibraries', () => {
   const libraries = [
     { section_id: '1', section_name: 'Movies', section_type: 'movie' },
-    { section_id: '2', section_name: 'Music', section_type: 'artist' },
+    {
+      section_id: '2',
+      section_name: 'Music',
+      section_type: 'artist',
+      child_count: '42',
+    },
   ]
 
   it('returns the active libraries, or all of them when asked', async () => {

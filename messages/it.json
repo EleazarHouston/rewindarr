@@ -687,7 +687,8 @@
       "libraries": "Le librerie oggi contengono:",
       "movies": "{count, plural, one {film} other {film}}",
       "episodes": "{count, plural, one {episodio} other {episodi}}",
-      "tracks": "{count, plural, one {brano} other {brani}}"
+      "tracks": "{count, plural, one {brano} other {brani}}",
+      "trackCountUnavailable": "Numero di brani non disponibile"
     },
     "Shows": {
       "duration": "Hai dedicato <duration>{durationValue}</duration> alle <library>serie</library> su {serverName}",

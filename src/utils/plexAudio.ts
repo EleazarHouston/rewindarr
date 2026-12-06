@@ -1,12 +1,7 @@
 import { Settings } from '@/types/settings'
 import { createHmac, timingSafeEqual } from 'crypto'
 import { REWIND_MUSIC_TYPES } from './constants'
-import {
-  isGatewayError,
-  isHostDown,
-  markHostDown,
-  markHostUp,
-} from './hostBackoff'
+import fetchPlex from './fetchPlex'
 import { passAudio } from './rewindMusic'
 
 // An item's theme song, or a song itself
@@ -21,8 +16,6 @@ export const PLEX_THEME_URL = '/api/rewind/theme'
 export const PLEX_TRACK_URL = '/api/rewind/track'
 export const MAX_AUDIO_PATHS = 500
 
-// Only how long Plex has to start answering; the song itself can take longer
-const PLEX_TIMEOUT_MS = 10 * 1000
 const AUDIO_PATH_TTL_MS = 60 * 60 * 1000
 // Where Plex serves an item's theme song and a song's file. Plex fetches any
 // other path with the server's token, so nothing else is requested.
@@ -121,52 +114,6 @@ export function isThemePath(path: unknown): path is string {
 
 export function isTrackPath(path: unknown): path is string {
   return typeof path === 'string' && TRACK_PATH.test(path)
-}
-
-// A redirect isn't followed, as the token would go with it
-async function fetchPlex(
-  settings: Settings,
-  path: string,
-  headers: Record<string, string>,
-  signal?: AbortSignal,
-): Promise<Response | null> {
-  const { plexUrl, plexToken } = settings.connection
-
-  if (!plexToken || isHostDown(plexUrl)) {
-    return null
-  }
-
-  const timeout = new AbortController()
-  const timer = setTimeout(() => timeout.abort(), PLEX_TIMEOUT_MS)
-
-  try {
-    const response = await fetch(`${plexUrl}${path}`, {
-      headers: { ...headers, 'X-Plex-Token': plexToken },
-      redirect: 'manual',
-      cache: 'no-store',
-      signal: signal
-        ? AbortSignal.any([signal, timeout.signal])
-        : timeout.signal,
-    })
-
-    if (isGatewayError(response.status)) {
-      markHostDown(plexUrl)
-    } else {
-      markHostUp(plexUrl)
-    }
-
-    return response
-  } catch (error) {
-    // A visitor moving on isn't Plex being down
-    if (!signal?.aborted) {
-      markHostDown(plexUrl)
-      console.error(`[PLEX] - Couldn't get ${path}!`, error)
-    }
-
-    return null
-  } finally {
-    clearTimeout(timer)
-  }
 }
 
 // Only a song has a file to play, so a movie's or an episode's isn't served

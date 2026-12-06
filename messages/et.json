@@ -687,7 +687,8 @@
       "libraries": "Hetkel on saadaval:",
       "movies": "{count, plural, one {film} other {filmi}}",
       "episodes": "{count, plural, one {episood} other {episoodi}}",
-      "tracks": "{count, plural, one {lugu} other {lugu}}"
+      "tracks": "{count, plural, one {lugu} other {lugu}}",
+      "trackCountUnavailable": "Lugude arv pole saadaval"
     },
     "Shows": {
       "duration": "<library>Seriaalid</library> võtsid <duration>{durationValue}</duration> sinu ajast {serverName}'is",

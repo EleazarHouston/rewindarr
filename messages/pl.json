@@ -687,7 +687,8 @@
       "libraries": "Oto aktualna zawartość bibliotek:",
       "movies": "{count, plural, one {film} few {filmy} many {filmów} other {filmu}}",
       "episodes": "{count, plural, one {odcinek} few {odcinki} many {odcinków} other {odcinka}}",
-      "tracks": "{count, plural, one {utwór} few {utwory} many {utworów} other {utworu}}"
+      "tracks": "{count, plural, one {utwór} few {utwory} many {utworów} other {utworu}}",
+      "trackCountUnavailable": "Liczba utworów niedostępna"
     },
     "Shows": {
       "duration": "Na serwerze {serverName} czas spędzony na oglądaniu <library>seriali</library> to <duration>{durationValue}</duration>",

@@ -15,6 +15,7 @@ import { TautulliHistoryRow, TautulliMetadata } from '@/types/tautulli'
 import { pick } from 'lodash'
 import { getServerSession } from 'next-auth'
 import { cache } from 'react'
+import fetchPlex from './fetchPlex'
 import fetchTautulli, { TautulliResponse } from './fetchTautulli'
 import {
   MediaIds,
@@ -50,7 +51,7 @@ import {
 type LibrariesResponse = TautulliResponse<Library[]> | null
 
 type LibrariesCache = {
-  // The Tautulli they're from, by its URL and API key
+  // The connections the library counts came from
   key: string
   response: LibrariesResponse
   expiresAt: number
@@ -65,8 +66,93 @@ const globalForTautulli = globalThis as unknown as {
   rewindarrTautulliLibraries?: LibrariesCache
 }
 
+function readCount(value: unknown): number | undefined {
+  const count =
+    typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
+
+  return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0
+    ? count
+    : undefined
+}
+
+function trackCountIsMissing(library: Library): boolean {
+  if (library.section_type !== 'artist') {
+    return false
+  }
+
+  const count = readCount(library.child_count)
+
+  return (
+    count === undefined ||
+    (count === 0 &&
+      (Number(library.count) > 0 || Number(library.parent_count) > 0))
+  )
+}
+
+async function getPlexTrackCount(
+  settings: Settings,
+  sectionId: string,
+): Promise<number | undefined> {
+  if (!settings.connection.plexUrl || !/^\d+$/.test(sectionId)) {
+    return undefined
+  }
+
+  // A zero-size page returns the library total without any track metadata.
+  const response = await fetchPlex(
+    settings,
+    '/library/sections/' + sectionId + '/all?type=10',
+    {
+      Accept: 'application/json',
+      'X-Plex-Container-Start': '0',
+      'X-Plex-Container-Size': '0',
+    },
+  )
+
+  if (!response?.ok) {
+    await response?.body?.cancel()
+
+    return undefined
+  }
+
+  const total = readCount(response.headers.get('X-Plex-Container-Total-Size'))
+
+  if (total !== undefined) {
+    await response.body?.cancel()
+
+    return total
+  }
+
+  const data = await response.json().catch(() => null)
+
+  return readCount(data?.MediaContainer?.totalSize)
+}
+
+async function fillTrackCount(
+  library: Library,
+  settings: Settings,
+): Promise<Library> {
+  if (!trackCountIsMissing(library)) {
+    return library
+  }
+
+  const directCount = await getPlexTrackCount(settings, library.section_id)
+
+  if (directCount !== undefined) {
+    return { ...library, child_count: String(directCount) }
+  }
+
+  // Tautulli's database can still have a count when its live query returned none.
+  const saved = await fetchTautulli<{ child_count: unknown }>('get_library', {
+    section_id: library.section_id,
+  })
+  const count = readCount(saved?.response?.data?.child_count)
+
+  return { ...library, child_count: count ? String(count) : null }
+}
+
 async function requestLibraries(
   libraries: LibrariesCache,
+  settings: Settings,
 ): Promise<LibrariesResponse> {
   try {
     const response = await fetchTautulli<Library[]>('get_libraries')
@@ -75,6 +161,14 @@ async function requestLibraries(
     const hasLibraries =
       Array.isArray(response?.response?.data) &&
       response.response.data.length > 0
+
+    if (hasLibraries) {
+      response.response.data = await Promise.all(
+        response.response.data.map((library) =>
+          fillTrackCount(library, settings),
+        ),
+      )
+    }
 
     libraries.response = hasLibraries ? response : null
     libraries.expiresAt = hasLibraries ? Date.now() + LIBRARIES_TTL : 0
@@ -92,8 +186,10 @@ async function requestLibraries(
 // on its way, so that no page waits for the counts. Asked for a fresh one, the
 // caller waits for a new answer, which is still shared with a request on its way.
 function fetchLibraries(fresh = false): Promise<LibrariesResponse> {
-  const { tautulliUrl, tautulliApiKey } = getSettings().connection
-  const key = `${tautulliUrl}|${tautulliApiKey}`
+  const settings = getSettings()
+  const { tautulliUrl, tautulliApiKey, plexUrl, plexToken } =
+    settings.connection
+  const key = JSON.stringify([tautulliUrl, tautulliApiKey, plexUrl, plexToken])
 
   let libraries = globalForTautulli.rewindarrTautulliLibraries
 
@@ -103,7 +199,7 @@ function fetchLibraries(fresh = false): Promise<LibrariesResponse> {
   }
 
   if (fresh || Date.now() >= libraries.expiresAt) {
-    libraries.pending ??= requestLibraries(libraries)
+    libraries.pending ??= requestLibraries(libraries, settings)
   }
 
   return libraries.response && !fresh
@@ -180,7 +276,15 @@ async function getAllLibraries(fresh = false): Promise<Library[] | null> {
   const libraries = (await fetchLibraries(fresh))?.response?.data
 
   if (!Array.isArray(libraries)) {
-    return getSnapshot(key, isListOf<Library>)
+    const saved = await getSnapshot(key, isListOf<Library>)
+
+    return (
+      saved?.map((library) =>
+        trackCountIsMissing(library)
+          ? { ...library, child_count: null }
+          : library,
+      ) ?? null
+    )
   }
 
   void saveSnapshot(
