@@ -323,6 +323,12 @@
       @apply fixed inset-0 z-30 rounded-none bg-neutral-950 pt-[max(1.25rem,var(--page-top),env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] shadow-none before:hidden;
     }
 
+    @variant sm {
+      &:has(.rewind-ranking):not(:fullscreen) {
+        height: max(80vh, 22rem);
+      }
+    }
+
     /* The stories keep to a column as wide as the card's content, with the
        art and the snow filling the screen */
     &:fullscreen {
@@ -351,6 +357,16 @@
         #000 calc(100% - min(4rem, var(--more-below, 0px))),
         transparent
       );
+    }
+  }
+
+  /* The title and sort stay above the list, which uses the rest of the slide. */
+  .rewind-ranking {
+    @variant sm {
+      &,
+      > div {
+        @apply flex min-h-0 flex-col;
+      }
     }
   }
 

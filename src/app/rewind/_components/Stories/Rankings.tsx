@@ -61,7 +61,7 @@ function Ranking<T>({
   const isRevealed = shownFrom === 0
 
   return (
-    <RewindStat noScale>
+    <RewindStat className='rewind-ranking' noScale>
       <h2 className='rewind-cat'>{title}</h2>
       {isRevealed && ranking.plays.length > 0 && (
         <label className='mt-3 flex items-center gap-3 text-sm font-normal tracking-normal'>
@@ -82,7 +82,7 @@ function Ranking<T>({
       )}
       <StoryScrollRegion
         label={title}
-        className='mt-2 max-h-[min(54dvh,30rem)] text-base leading-normal'
+        className='mt-2 text-base leading-normal max-sm:max-h-[min(54dvh,30rem)]'
       >
         {isRevealed
           ? children(ranking[sort])
@@ -125,6 +125,7 @@ export function MediaRanking({
               : ['year', 'duration', 'plays']
           }
           showTotalPlays
+          compact
         />
       )}
     </Ranking>

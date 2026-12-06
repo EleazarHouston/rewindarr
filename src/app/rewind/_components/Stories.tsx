@@ -659,7 +659,7 @@ export default function Stories({
         ref={sectionRef}
         // Hidden behind the intro, which covers the whole player
         className={clsx(
-          'relative flex flex-1 flex-col max-sm:min-h-0',
+          'relative flex flex-1 flex-col max-sm:min-h-0 sm:has-[.rewind-ranking]:min-h-0',
           isIntroShown && 'invisible',
         )}
         aria-roledescription='carousel'
@@ -719,7 +719,7 @@ export default function Stories({
           // between the progress bar and the buttons, fading out at the edges
           // it's scrolled past. Its padding keeps the rings and shadows at the
           // sides from being cut off.
-          className='story-slide relative w-full flex-1 pt-8 outline-none select-none [-webkit-touch-callout:none] max-sm:-mx-2 max-sm:min-h-0 max-sm:w-auto max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:px-2 sm:flex sm:flex-col sm:justify-center'
+          className='story-slide relative w-full flex-1 pt-8 outline-none select-none [-webkit-touch-callout:none] max-sm:-mx-2 max-sm:min-h-0 max-sm:w-auto max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:px-2 sm:flex sm:flex-col sm:justify-center sm:has-[.rewind-ranking]:min-h-0'
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
           onFocus={handleFocus}

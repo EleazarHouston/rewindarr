@@ -9,6 +9,7 @@ type Props = {
   type: 'movie' | 'show' | 'artist' | 'users'
   mediaServer: MediaServer | null
   rows?: boolean
+  compact?: boolean
   settings: PublicSettings
   loggedInUserId?: string
   isRanked?: boolean
@@ -26,6 +27,7 @@ export default function MediaItems({
   type,
   mediaServer,
   rows,
+  compact,
   settings,
   loggedInUserId,
   isRanked,
@@ -50,6 +52,7 @@ export default function MediaItems({
         loggedInUserId={loggedInUserId}
         isRanked={isRanked}
         showTotalPlays={showTotalPlays}
+        compact={compact}
         countdown={countdown}
       />
     )

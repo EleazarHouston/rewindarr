@@ -89,7 +89,7 @@ export default async function RewindLayout({ children }: Props) {
           )}
         </div>
       )}
-      <CardWrapper className='rewind-player sm:min-h-[80vh]'>
+      <CardWrapper className='rewind-player sm:min-h-[80vh] sm:has-[.rewind-ranking]:flex-none'>
         {/* The page header's place on phones, clear of the progress bar's tap
             areas, which reach above it. It stays above the touch intro, so
             the way out does too. */}

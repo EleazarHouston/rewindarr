@@ -42,6 +42,7 @@ type Props = {
   mediaServer: MediaServer | null
   activeStats: string[]
   showTotalPlays?: boolean
+  compact?: boolean
   settings: PublicSettings
   loggedInUserId?: string
   // Without a place in a ranking, there's no number before the poster
@@ -59,6 +60,7 @@ export default function MediaItem({
   mediaServer,
   activeStats,
   showTotalPlays,
+  compact,
   settings,
   loggedInUserId,
   isRanked = true,
@@ -115,12 +117,12 @@ export default function MediaItem({
       ? getSeerrPageUrl(data, type, seerrUrl)
       : null
   const poster = (
-    <div className='poster max-sm:w-12'>
+    <div className={clsx('poster max-sm:w-12', compact && 'sm:w-12')}>
       {!isUsers ? (
         <PosterImage
           srcs={[posterSrc, data.fallback_poster]}
           type={type}
-          sizes='10rem'
+          sizes={compact ? '3rem' : '10rem'}
           preload={i < DASHBOARD_PAGE_SIZE}
         />
       ) : isAnonymized ? (
@@ -131,7 +133,7 @@ export default function MediaItem({
         <Avatar
           src={data.user_thumb}
           name={data.friendly_name}
-          sizes='10rem'
+          sizes={compact ? '3rem' : '10rem'}
           preload={i < DASHBOARD_PAGE_SIZE}
         />
       )}
@@ -146,6 +148,7 @@ export default function MediaItem({
       // for visitors who prefer reduced motion, including during hydration.
       className={clsx(
         'flex items-center gap-3 py-2.5 not-first:border-t not-first:border-white/10 first:pt-0 last:pb-0 motion-reduce:transform-none! motion-reduce:opacity-100! max-sm:flex-wrap sm:gap-4',
+        compact && 'sm:py-1',
         countdown === 'placeholder' && 'invisible',
       )}
       variants={countdown === 'reached' ? countdownRow : slideDown}
