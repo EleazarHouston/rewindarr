@@ -93,6 +93,12 @@ describe('personal recap parity', () => {
     expect(result.uniqueTracks).toBe(4)
     expect(result.tracks.duration[0].title).toBe('Two')
     expect(result.tracks.plays[0].title).toBe('Three')
+    expect(result.trackSort).toBe('plays')
+    expect(result.featuredTrack).toMatchObject({
+      title: 'Three',
+      plays: 4,
+      isOnly: false,
+    })
     expect(result.albums.duration[0]).toMatchObject({
       title: 'Alpha',
       plays: 3,
@@ -101,6 +107,149 @@ describe('personal recap parity', () => {
     expect(result.albums.plays[0].title).toBe('Beta')
     expect(result.oldestAlbum?.title).toBe('Beta')
     expect(result.artists.plays[0].title).toBe('B')
+  })
+
+  it('does not feature a song whose album versions all miss the top five for both sorts', () => {
+    const recordings = Array.from({ length: 6 }, (_, i) =>
+      Array.from({ length: 2 }, () =>
+        play({
+          mediaType: 'track',
+          title: 'Many editions',
+          albumTitle: String(i),
+        }),
+      ),
+    ).flat()
+    const leaders = Array.from({ length: 5 }, (_, i) =>
+      Array.from({ length: i === 0 ? 4 : 3 }, () =>
+        play({
+          mediaType: 'track',
+          title: i === 0 ? 'Most plays' : 'Long track ' + i,
+          durationMs: i === 0 ? 60000 : 180000,
+        }),
+      ),
+    ).flat()
+    const result = getPersonalParity(
+      [...recordings, ...leaders],
+      50,
+      5,
+      2026,
+    ).music
+
+    expect(result.tracks.plays).toHaveLength(5)
+    expect(result.tracks.duration).toHaveLength(5)
+    expect(
+      [...result.tracks.plays, ...result.tracks.duration].map(
+        (item) => item.title,
+      ),
+    ).not.toContain('Many editions')
+    expect(result.tracks.duration[0].title).toBe('Long track 1')
+    expect(result.trackSort).toBe('plays')
+    expect(result.featuredTrack).toEqual({
+      ...result.tracks.plays[0],
+      isOnly: false,
+    })
+    expect(result.featuredTrack).toMatchObject({
+      title: 'Most plays',
+      plays: 4,
+    })
+  })
+
+  it('uses the same recording, count and newest available link in the feature and ranking', () => {
+    const track = (
+      albumTitle: string,
+      startedAt: number,
+      ratingKey: string | null,
+    ) =>
+      play({
+        id: String(startedAt),
+        startedAt,
+        mediaType: 'track',
+        title: 'Song',
+        artistName: 'Artist',
+        albumTitle,
+        ratingKey,
+      })
+    const result = getPersonalParity(
+      [
+        track('Studio', 3, null),
+        track('Studio', 1, 'Studio'),
+        track('Live', 2, 'Live'),
+      ],
+      50,
+      1,
+      2026,
+    ).music
+
+    expect(result.trackSort).toBe('plays')
+    expect(result.featuredTrack).toMatchObject({
+      ...result.tracks.plays[0],
+      album: 'Studio',
+      ratingKey: 'Studio',
+      plays: 2,
+      isOnly: false,
+    })
+  })
+
+  it('features the most listening time when no track was played twice', () => {
+    const result = getPersonalParity(
+      [
+        play({ mediaType: 'track', title: 'First', durationMs: 60000 }),
+        play({ mediaType: 'track', title: 'Second', durationMs: 120000 }),
+        play({
+          mediaType: 'track',
+          title: 'Partial',
+          durationMs: 240000,
+          percentComplete: 20,
+        }),
+      ],
+      50,
+      1,
+      2026,
+    ).music
+
+    expect(result.trackSort).toBe('duration')
+    expect(result.featuredTrack).toMatchObject({
+      title: 'Partial',
+      plays: 0,
+      isOnly: false,
+    })
+  })
+
+  it('features the only qualifying track ahead of longer incomplete plays', () => {
+    const result = getPersonalParity(
+      [
+        play({ mediaType: 'track', title: 'First', durationMs: 60000 }),
+        play({
+          mediaType: 'track',
+          title: 'Partial',
+          durationMs: 240000,
+          percentComplete: 20,
+        }),
+      ],
+      50,
+      1,
+      2026,
+    ).music
+
+    expect(result.trackSort).toBe('plays')
+    expect(result.featuredTrack).toMatchObject({
+      title: 'First',
+      plays: 1,
+      isOnly: true,
+    })
+  })
+
+  it('starts with listening time and shows no featured track when no plays qualify', () => {
+    const result = getPersonalParity(
+      [play({ mediaType: 'track', title: 'Partial', percentComplete: 20 })],
+      50,
+      1,
+      2026,
+    ).music
+
+    expect(result.tracks.duration[0].title).toBe('Partial')
+    expect(result.trackSort).toBe('duration')
+    expect(result.featuredTrack).toBeNull()
   })
 
   it('keeps re-added tracks together while separating known different albums', () => {

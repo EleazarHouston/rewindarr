@@ -215,7 +215,12 @@ function getStories(
     ]
   }
 
-  function musicRanking(id: RewindStoryId, ranking: typeof audio.tracks) {
+  function musicRanking(
+    id: 'audio_tracks' | 'audio_albums',
+    ranking: typeof audio.tracks,
+  ) {
+    const isTrackRanking = id === 'audio_tracks'
+
     return ranking.duration.length
       ? [
           createStory(id, () => (
@@ -223,6 +228,8 @@ function getStories(
               title={storyLabel(id)}
               ranking={ranking}
               mediaServer={userRewind.media_server}
+              defaultSort={isTrackRanking ? audio.trackSort : undefined}
+              showAlbum={isTrackRanking}
             />
           )),
         ]

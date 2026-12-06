@@ -25,7 +25,6 @@ import {
   getTopMediaItems,
   getTopMediaStats,
   getTopPeople,
-  getTopTrack,
   getUserTotalDuration,
   getUsersDurationByType,
   getlibrariesTotalSize,
@@ -349,7 +348,6 @@ async function getRewind(
     firstPlay,
     people,
     genres,
-    topTrack,
     social,
     moments,
   ] = await Promise.all([
@@ -374,7 +372,6 @@ async function getRewind(
       ),
     getTopPeople(user.id, libraries, period),
     getGenres(user.id, libraries, period, !isOthersHidden),
-    getTopTrack(user.id, libraries, period),
     viewersRequest.then((users) =>
       getRewindSocial(user.id, libraries, period, {
         isOthersHidden: isOthersHidden || isShared,
@@ -420,16 +417,6 @@ async function getRewind(
         })
       : null,
   ])
-  const titleMoments = await getTitleMoments(
-    plays,
-    allPlays,
-    until,
-    getTopHeadlines(topMediaItems, settings.rewind.hiddenStories, !!topTrack),
-  )
-  const yearOverYear = await getYearOverYear(allPlays, period, timeZone, {
-    shows: topMediaItems.shows[0],
-    movies: topMediaItems.movies[0],
-  })
   const referenceYear =
     period.year ??
     Number((period.today ?? toDateKey(Date.now(), timeZone)).slice(0, 4))
@@ -451,6 +438,17 @@ async function getRewind(
     parity.movies.mostPaused = null
   }
 
+  const topTrack = parity.music.featuredTrack
+  const titleMoments = await getTitleMoments(
+    plays,
+    allPlays,
+    until,
+    getTopHeadlines(topMediaItems, settings.rewind.hiddenStories, !!topTrack),
+  )
+  const yearOverYear = await getYearOverYear(allPlays, period, timeZone, {
+    shows: topMediaItems.shows[0],
+    movies: topMediaItems.movies[0],
+  })
   const userRewind: UserRewind = {
     parity,
     duration: totals.duration,

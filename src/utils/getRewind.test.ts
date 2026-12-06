@@ -1,4 +1,4 @@
-import { HistoryPlay, Library } from '@/types/statsSource'
+import { HistoryPlay } from '@/types/statsSource'
 import { cloneDeep } from 'lodash'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,7 +9,6 @@ import {
   getGenres,
   getRequestsTotals,
   getTopMediaStats,
-  getTopTrack,
 } from './getRewind'
 import getSettings from './getSettings'
 import { getStatsSource } from './statsSource'
@@ -240,123 +239,6 @@ describe('getTopMediaStats', () => {
     const stats = await getTopMediaStats('1', [], PERIOD)
 
     expect(stats.shows.percentage).toBe('')
-  })
-})
-
-describe('getTopTrack', () => {
-  const MINUTE = 60 * 1000
-  const LIBRARIES = [{ section_type: 'artist' }] as Library[]
-
-  // A track played to the end unless the percent says otherwise
-  function track(title: string, minutes: number, percentComplete = 100) {
-    return {
-      mediaType: 'track',
-      startedAt: 0,
-      ratingKey: title as string | null,
-      mediaId: null,
-      title,
-      artistName: 'Artist',
-      durationMs: minutes * MINUTE,
-      lengthMs: null,
-      percentComplete,
-    }
-  }
-
-  function mockPlays(plays: ReturnType<typeof track>[]) {
-    vi.mocked(getStatsSource).mockReturnValue({
-      getHistoryPlays: vi.fn().mockResolvedValue(plays),
-    } as unknown as ReturnType<typeof getStatsSource>)
-  }
-
-  it('goes by plays first', async () => {
-    mockPlays([track('Short', 3), track('Short', 3), track('Long', 20)])
-
-    await expect(getTopTrack('1', LIBRARIES, PERIOD)).resolves.toMatchObject({
-      title: 'Short',
-      plays: 2,
-      isOnly: false,
-    })
-  })
-
-  it('goes by listening time without a track played twice', async () => {
-    mockPlays([track('Short', 3), track('Long', 5), track('Partial', 10, 40)])
-
-    await expect(getTopTrack('1', LIBRARIES, PERIOD)).resolves.toMatchObject({
-      title: 'Partial',
-      plays: 0,
-      isOnly: false,
-    })
-  })
-
-  it('keeps the only track that counts', async () => {
-    mockPlays([track('Short', 3), track('Partial', 10, 40)])
-
-    await expect(getTopTrack('1', LIBRARIES, PERIOD)).resolves.toMatchObject({
-      title: 'Short',
-      isOnly: true,
-    })
-  })
-
-  it('breaks a repeat-play tie by total listening time', async () => {
-    mockPlays([
-      track('Short', 3),
-      track('Short', 3),
-      track('Long', 4),
-      track('Long', 4),
-      track('Partial', 20, 40),
-    ])
-
-    await expect(getTopTrack('1', LIBRARIES, PERIOD)).resolves.toMatchObject({
-      title: 'Long',
-      plays: 2,
-      isOnly: false,
-    })
-  })
-
-  it('adds partial plays when ranking single-play tracks by time', async () => {
-    mockPlays([track('Short', 3), track('Short', 4, 40), track('Long', 5)])
-
-    await expect(getTopTrack('1', LIBRARIES, PERIOD)).resolves.toMatchObject({
-      title: 'Short',
-      plays: 1,
-      durationMs: 7 * MINUTE,
-      isOnly: false,
-    })
-  })
-
-  it('leaves the track out when no plays count', async () => {
-    mockPlays([track('Partial', 10, 40)])
-
-    await expect(getTopTrack('1', LIBRARIES, PERIOD)).resolves.toBeNull()
-  })
-
-  it("adds up a re-added track's plays under its newest rating key", async () => {
-    mockPlays([
-      { ...track('Song', 3), ratingKey: '1', startedAt: 1 },
-      { ...track('song ', 3), ratingKey: '1', startedAt: 1 },
-      { ...track('Song', 3), ratingKey: '2', startedAt: 2 },
-      track('Other', 3),
-      track('Other', 3),
-    ])
-
-    await expect(getTopTrack('1', LIBRARIES, PERIOD)).resolves.toMatchObject({
-      title: 'Song',
-      ratingKey: '2',
-      plays: 3,
-    })
-  })
-
-  it('keeps the newest rating key when a newer play has none', async () => {
-    mockPlays([
-      { ...track('Song', 3), ratingKey: '2', startedAt: 2 },
-      { ...track('Song', 3), ratingKey: null, startedAt: 3 },
-      { ...track('Song', 3), ratingKey: '1', startedAt: 1 },
-    ])
-
-    await expect(getTopTrack('1', LIBRARIES, PERIOD)).resolves.toMatchObject({
-      ratingKey: '2',
-      plays: 3,
-    })
   })
 })
 

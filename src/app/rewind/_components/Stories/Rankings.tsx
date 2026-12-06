@@ -17,6 +17,7 @@ type Props<T> = {
   ranking: Ranked<T>
   children: (rows: T[], shownFrom?: number) => ReactNode
   countdown?: T[]
+  defaultSort?: keyof Ranked<T>
 }
 
 // A focusable scroll region supports the native scrolling keys and keeps
@@ -47,9 +48,15 @@ export function StoryScrollRegion({
 }
 // oxlint-enable jsx-a11y/no-noninteractive-tabindex
 
-function Ranking<T>({ title, ranking, children, countdown }: Props<T>) {
+function Ranking<T>({
+  title,
+  ranking,
+  children,
+  countdown,
+  defaultSort = 'duration',
+}: Props<T>) {
   const t = useTranslations('Rewind.Parity')
-  const [sort, setSort] = useState<keyof Ranked<T>>('duration')
+  const [sort, setSort] = useState(defaultSort)
   const shownFrom = useCountdown(countdown?.length ?? 0)
   const isRevealed = shownFrom === 0
 
@@ -128,13 +135,18 @@ export function MusicRows({
   items,
   mediaServer,
   isRanked = true,
+  showAlbum = false,
 }: {
   items: RankedMusic[]
   mediaServer: MediaServer | null
   isRanked?: boolean
+  showAlbum?: boolean
 }) {
   const t = useTranslations()
   const rows = items.map((item, index) => {
+    const description = showAlbum
+      ? [item.artist, item.album].filter(Boolean).join(' · ')
+      : item.artist
     const link =
       mediaServer && item.ratingKey
         ? { mediaServer, ratingKey: item.ratingKey }
@@ -169,8 +181,8 @@ export function MusicRows({
         )}
         <div className='min-w-0'>
           <p className='font-semibold'>{item.title}</p>
-          {item.artist && (
-            <p className='text-sm text-neutral-300'>{item.artist}</p>
+          {description && (
+            <p className='text-sm text-neutral-300'>{description}</p>
           )}
           <p className='flex flex-wrap gap-x-3 text-sm text-neutral-300'>
             {item.year && <span>{item.year}</span>}
@@ -189,14 +201,24 @@ export function MusicRanking({
   title,
   ranking,
   mediaServer,
+  defaultSort,
+  showAlbum,
 }: {
   title: string
   ranking: Ranked<RankedMusic>
   mediaServer: MediaServer | null
+  defaultSort?: keyof Ranked<RankedMusic>
+  showAlbum?: boolean
 }) {
   return (
-    <Ranking title={title} ranking={ranking}>
-      {(items) => <MusicRows items={items} mediaServer={mediaServer} />}
+    <Ranking title={title} ranking={ranking} defaultSort={defaultSort}>
+      {(items) => (
+        <MusicRows
+          items={items}
+          mediaServer={mediaServer}
+          showAlbum={showAlbum}
+        />
+      )}
     </Ranking>
   )
 }

@@ -146,6 +146,7 @@ function musicGroups(
 ): RankedMusic[] {
   const result = new Map<string, RankedMusic>()
   const latest = new Map<string, number>()
+  const latestRatingKeyTime = new Map<string, number>()
   // Re-added tracks get new rating keys. Album titles distinguish recordings
   // when known; an unknown album joins the track only if there is one choice.
   const albumsByTrack = new Map<string, Set<string>>()
@@ -199,8 +200,18 @@ function musicGroups(
 
     if (isCountedPlay(play, minPercent)) row.plays++
 
+    const ratingKey = albums ? play.parentRatingKey : play.ratingKey
+    const ratingKeyTime = latestRatingKeyTime.get(key)
+
+    if (
+      ratingKey &&
+      (ratingKeyTime === undefined || play.startedAt > ratingKeyTime)
+    ) {
+      row.ratingKey = ratingKey
+      latestRatingKeyTime.set(key, play.startedAt)
+    }
+
     if (!latest.has(key) || play.startedAt > latest.get(key)!) {
-      row.ratingKey = albums ? (play.parentRatingKey ?? null) : play.ratingKey
       row.thumb =
         (albums ? play.albumThumb : play.albumThumb || play.thumb) || row.thumb
       row.year = play.albumYear ?? row.year
@@ -350,6 +361,15 @@ export function getPersonalParity(
       durationMs: item.durationMs,
       count: item.plays,
     }))
+  const rankedTracks = musicRank(tracks)
+  const uniqueTracks = tracks.filter((track) => track.plays > 0).length
+  // The recap and the list use the same ranking. Without a replay, listening
+  // time picks the track, except when only one track has a qualifying play.
+  const trackSort: keyof Ranked<RankedMusic> =
+    uniqueTracks === 1 || (rankedTracks.plays[0]?.plays ?? 0) > 1
+      ? 'plays'
+      : 'duration'
+  const featuredTrack = uniqueTracks ? rankedTracks[trackSort][0] : undefined
   const oldestAlbum =
     albums
       .filter((a) => validYear(a.year, referenceYear))
@@ -424,8 +444,12 @@ export function getPersonalParity(
 
   return {
     music: {
-      uniqueTracks: tracks.filter((t) => t.plays > 0).length,
-      tracks: musicRank(tracks),
+      uniqueTracks,
+      tracks: rankedTracks,
+      trackSort,
+      featuredTrack: featuredTrack
+        ? { ...featuredTrack, isOnly: uniqueTracks === 1 }
+        : null,
       albums: musicRank(albums),
       artists: rankGroups(artists),
       oldestAlbum,

@@ -16,9 +16,7 @@ export default function StoryAudio({ userRewind, settings }: RewindStory) {
   const { topTrack } = userRewind.audio
   const topArtist = userRewind.audio.top[0]
   const isOnlyArtist = userRewind.audio.top.length === 1
-  // Without a track played twice, it's the one with the most listening time
-  const isTopTrackFavorite =
-    !!topTrack && (topTrack.isOnly || topTrack.plays > 1)
+  const isRankedByPlays = userRewind.parity.music.trackSort === 'plays'
 
   return (
     <>
@@ -73,7 +71,7 @@ export default function StoryAudio({ userRewind, settings }: RewindStory) {
                       ? topTrack.artist
                         ? 'onlyTrack'
                         : 'onlyTrackWithoutArtist'
-                      : isTopTrackFavorite
+                      : isRankedByPlays
                         ? topTrack.artist
                           ? 'topTrack'
                           : 'topTrackWithoutArtist'
@@ -95,7 +93,7 @@ export default function StoryAudio({ userRewind, settings }: RewindStory) {
               </RewindStat>
 
               {/* Its plays aren't what picked it otherwise */}
-              {isTopTrackFavorite && (
+              {isRankedByPlays && (
                 <RewindStat step={TOP_TITLE_STEP + 1}>
                   <p>
                     {t.rich('topTrackPlays', {

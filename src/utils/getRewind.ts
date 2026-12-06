@@ -137,45 +137,9 @@ export async function getTopPeople(
   return getStatsSource().getTopPeople(userId, libraries, period)
 }
 
-async function getAudioPlays(
-  userId: string,
-  libraries: Library[],
-  period: PlayPeriod,
-): Promise<HistoryPlay[]> {
-  const audioLibraries = libraries.filter(
-    (library) => library.section_type === 'artist',
-  )
-
-  if (!audioLibraries.length) {
-    return []
-  }
-
-  const plays = await getStatsSource().getHistoryPlays({
-    ...period,
-    userId,
-    libraries: audioLibraries,
-  })
-
-  return plays.filter((play) => play.mediaType === 'track')
-}
-
-// The user's most played track, by plays and then listening time. Like the
-// other stats, plays short of the percent in the settings only add their
-// listening time. Without a track played twice, it's the one with the most
-// listening time, also from plays that don't count.
-export async function getTopTrack(
-  userId: string,
-  libraries: Library[],
-  period: PlayPeriod,
-): Promise<TopTrack | null> {
-  const plays = await getAudioPlays(userId, libraries, period)
-
-  return pickTopTrack(plays, getSettings().general.minPlayPercent)
-}
-
-// Each artist's most played track, picked like the top track, in the artists'
-// order. An artist ranks by listening time too, so without a play that counts
-// it's the track with the most. Null for an artist without plays.
+// Each artist's most played track, in the artists' order. An artist ranks by
+// listening time too, so without a play that counts, pick the track with the
+// most listening time. An artist without plays has no track.
 export function getArtistTopTracks(
   plays: HistoryPlay[],
   artists: Pick<ItemRow, 'media_id' | 'title' | 'year'>[],
