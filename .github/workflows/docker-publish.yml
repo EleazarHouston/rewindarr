@@ -1,8 +1,7 @@
 name: Publish Docker image
 
 # Builds and smoke tests each platform on a native runner, pushes the images by
-# digest, then tags them together as one multi-platform image. Called by the
-# CI, pre-release and release workflows.
+# digest, then tags them together as one multi-platform image.
 on:
   workflow_call:
     inputs:
@@ -42,17 +41,43 @@ on:
 permissions:
   contents: read
 
-# The images are also published under the names from before the rename to
-# Rewindarr, so existing installs keep getting updates.
-env:
-  GHCR_IMAGE: ghcr.io/raunot/rewindarr
-  GHCR_LEGACY_IMAGE: ghcr.io/raunot/plex-rewind
-  DOCKERHUB_IMAGE: raunoot/rewindarr
-  DOCKERHUB_LEGACY_IMAGE: raunoot/plex-rewind
-
 jobs:
+  registry:
+    name: Resolve image names
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.names.outputs.image }}
+      images: ${{ steps.names.outputs.images }}
+    steps:
+      - name: Select publishing destinations
+        id: names
+        env:
+          DOCKERHUB: ${{ inputs.dockerhub }}
+        run: |
+          repository="${GITHUB_REPOSITORY,,}"
+          image="ghcr.io/$repository"
+          images=("$image")
+
+          # Keep updating upstream installs that use the original image name.
+          if [ "$repository" = 'raunot/rewindarr' ]; then
+            images+=(ghcr.io/raunot/plex-rewind)
+            if [ "$DOCKERHUB" = 'true' ]; then
+              images+=(raunoot/rewindarr raunoot/plex-rewind)
+            fi
+          elif [ "$DOCKERHUB" = 'true' ]; then
+            echo 'Docker Hub publishing is reserved for the upstream repository.' >&2
+            exit 1
+          fi
+
+          {
+            printf 'image=%s\nimages<<EOF\n' "$image"
+            printf '%s\n' "${images[@]}"
+            printf 'EOF\n'
+          } >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.platform }}
+    needs: registry
     runs-on: ${{ matrix.platform == 'linux/arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     permissions:
       contents: read
@@ -112,11 +137,7 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          tags: |
-            ${{ env.GHCR_IMAGE }}
-            ${{ env.GHCR_LEGACY_IMAGE }}
-            ${{ inputs.dockerhub && env.DOCKERHUB_IMAGE || '' }}
-            ${{ inputs.dockerhub && env.DOCKERHUB_LEGACY_IMAGE || '' }}
+          tags: ${{ needs.registry.outputs.images }}
           outputs: type=image,push-by-digest=true,name-canonical=true,push=true
           build-args: |
             NEXT_PUBLIC_VERSION_TAG=${{ inputs.version }}
@@ -142,7 +163,7 @@ jobs:
 
   merge:
     name: Tag multi-platform image
-    needs: build
+    needs: [registry, build]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -151,9 +172,8 @@ jobs:
       published: ${{ steps.publish.outputs.published }}
       moved: ${{ steps.head.outputs.moved }}
     steps:
-      # Release runs queue rather than cancel, so if the branch moved on while
-      # this run was building, the queued run for the newer commit publishes
-      # instead and this one must not tag anything.
+      # When the branch moves during a build, let the run for the newer commit
+      # publish the tags.
       - name: Check the branch still points at this commit
         id: head
         if: inputs.require-head
@@ -163,7 +183,7 @@ jobs:
           latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)"
 
           if [ "$latest" != "$GITHUB_SHA" ]; then
-            echo "$GITHUB_REF_NAME is at $latest, not $GITHUB_SHA. The newer run publishes the release."
+            echo "$GITHUB_REF_NAME moved to $latest. Skipping tags for $GITHUB_SHA."
             echo "moved=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -202,14 +222,10 @@ jobs:
         working-directory: ${{ runner.temp }}/digests
         env:
           TAGS: ${{ inputs.tags }}
-          DOCKERHUB: ${{ inputs.dockerhub }}
+          GHCR_IMAGE: ${{ needs.registry.outputs.image }}
+          IMAGES: ${{ needs.registry.outputs.images }}
         run: |
-          images=("$GHCR_IMAGE" "$GHCR_LEGACY_IMAGE")
-
-          if [ "$DOCKERHUB" = 'true' ]; then
-            images+=("$DOCKERHUB_IMAGE" "$DOCKERHUB_LEGACY_IMAGE")
-          fi
-
+          mapfile -t images <<< "$IMAGES"
           args=()
 
           while IFS= read -r tag; do
@@ -231,6 +247,7 @@ jobs:
         if: steps.publish.outcome == 'success'
         env:
           TAGS: ${{ inputs.tags }}
+          GHCR_IMAGE: ${{ needs.registry.outputs.image }}
         run: |
           tag="$(grep -m1 . <<< "$TAGS")"
           docker buildx imagetools inspect "$GHCR_IMAGE:$tag"

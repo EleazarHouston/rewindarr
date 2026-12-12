@@ -1,0 +1,28 @@
+name: Publish fork Docker image
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+concurrency:
+  group: fork-docker-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository != 'RaunoT/rewindarr' && github.ref == 'refs/heads/develop' && !github.event.deleted
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-publish.yml
+    with:
+      version: ${{ github.sha }}
+      tags: |
+        latest
+        ${{ github.sha }}
+      require-head: true

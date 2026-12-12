@@ -30,6 +30,7 @@ jobs:
     uses: ./.github/workflows/docker-publish.yml
     with:
       version: ${{ github.sha }}
-      tags: ${{ github.sha }}
+      # Fork test builds can use a different platform set from published builds.
+      tags: ${{ github.repository == 'RaunoT/rewindarr' && github.sha || format('test-{0}', github.sha) }}
       # amd64 when neither platform is picked
       platforms: ${{ inputs.build_arm64 && (inputs.build_amd64 && '["linux/amd64", "linux/arm64"]' || '["linux/arm64"]') || '["linux/amd64"]' }}

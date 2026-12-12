@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   verify:
+    if: github.repository == 'RaunoT/rewindarr'
     name: Lint & test build
     runs-on: ubuntu-latest
     steps:
